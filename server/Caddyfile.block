@@ -1,0 +1,17 @@
+cpd-ctcp.htxg.top {
+	handle /api/* {
+		reverse_proxy 127.0.0.1:1880
+	}
+	handle {
+		respond "xjtu-schedule-server" 200
+	}
+}
+
+http://47.95.212.189 {
+	handle /api/* {
+		reverse_proxy 127.0.0.1:1880
+	}
+	handle {
+		respond "xjtu-schedule-server" 200
+	}
+}

@@ -1,0 +1,178 @@
+[
+  {
+    "id": "xjtu-schedule-tab",
+    "type": "tab",
+    "label": "xjtu-schedule-server",
+    "disabled": false,
+    "info": "HTTP entrypoints only. Business logic lives in /opt/xjtu-schedule-server/lib/api.js."
+  },
+  {
+    "id": "in-health",
+    "type": "http in",
+    "z": "xjtu-schedule-tab",
+    "name": "/api/health",
+    "x": 110,
+    "y": 80,
+    "wires": [
+      [
+        "fn-api"
+      ]
+    ],
+    "url": "/api/health",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "in-login",
+    "type": "http in",
+    "z": "xjtu-schedule-tab",
+    "name": "/api/auth/login",
+    "x": 120,
+    "y": 140,
+    "wires": [
+      [
+        "fn-api"
+      ]
+    ],
+    "url": "/api/auth/login",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "in-session",
+    "type": "http in",
+    "z": "xjtu-schedule-tab",
+    "name": "/api/auth/session",
+    "x": 120,
+    "y": 200,
+    "wires": [
+      [
+        "fn-api"
+      ]
+    ],
+    "url": "/api/auth/session",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "in-logout",
+    "type": "http in",
+    "z": "xjtu-schedule-tab",
+    "name": "/api/auth/logout",
+    "x": 120,
+    "y": 260,
+    "wires": [
+      [
+        "fn-api"
+      ]
+    ],
+    "url": "/api/auth/logout",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "in-schedule",
+    "type": "http in",
+    "z": "xjtu-schedule-tab",
+    "name": "/api/schedule",
+    "x": 110,
+    "y": 320,
+    "wires": [
+      [
+        "fn-api"
+      ]
+    ],
+    "url": "/api/schedule",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "in-sync",
+    "type": "http in",
+    "z": "xjtu-schedule-tab",
+    "name": "/api/sync",
+    "x": 100,
+    "y": 380,
+    "wires": [
+      [
+        "fn-api"
+      ]
+    ],
+    "url": "/api/sync",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "in-electricity",
+    "type": "http in",
+    "z": "xjtu-schedule-tab",
+    "name": "/api/electricity",
+    "x": 120,
+    "y": 440,
+    "wires": [
+      [
+        "fn-api"
+      ]
+    ],
+    "url": "/api/electricity",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "in-power-status",
+    "type": "http in",
+    "z": "xjtu-schedule-tab",
+    "name": "/api/power/status",
+    "x": 120,
+    "y": 500,
+    "wires": [
+      [
+        "fn-api"
+      ]
+    ],
+    "url": "/api/power/status",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "fn-api",
+    "type": "function",
+    "z": "xjtu-schedule-tab",
+    "name": "api dispatcher",
+    "x": 390,
+    "y": 300,
+    "wires": [
+      []
+    ],
+    "func": "const api = global.get('api');\ntry {\n    await api.handle(msg.req, msg.res);\n} catch (err) {\n    node.error(err);\n    if (!msg.res.headersSent) {\n        msg.res.statusCode = 500;\n        msg.res.setHeader('Content-Type', 'application/json; charset=utf-8');\n        msg.res.end(JSON.stringify({ ok: false, code: 'NODE_RED_ERROR', message: String(err.message || err) }));\n    }\n}\nreturn null;",
+    "outputs": 1,
+    "timeout": 30,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": []
+  },
+  {
+    "id": "in-app-latest",
+    "type": "http in",
+    "z": "xjtu-schedule-tab",
+    "name": "GET /api/app/latest",
+    "url": "/api/app/latest",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "wires": [
+      [
+        "fn-api"
+      ]
+    ]
+  }
+]

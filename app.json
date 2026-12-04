@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "西交日程小帮手",
+    "slug": "xjtu-schedule-helper",
+    "orientation": "portrait",
+    "newArchEnabled": false,
+    "icon": "./assets/icon.png",
+    "scheme": "xjtu-schedule-helper",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "top.htxg.xjtuschedule"
+    },
+    "android": {
+      "package": "top.htxg.xjtuschedule",
+      "edgeToEdgeEnabled": true,
+      "adaptiveIcon": {
+        "backgroundColor": "#666666",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png"
+    },
+    "version": "0.4.1"
+  }
+}
