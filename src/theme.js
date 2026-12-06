@@ -18,8 +18,8 @@ export const colors = {
   classPurple: '#7C5CFC',
   power: '#FFD84D',
   powerInk: '#3A2A00',
-  success: '#0E9F6E',
-  danger: '#D92D20',
+  success: '#19A660',
+  danger: '#D93021',
   white: '#FFFFFF',
   scrim: 'rgba(20, 24, 32, 0.35)',
 };

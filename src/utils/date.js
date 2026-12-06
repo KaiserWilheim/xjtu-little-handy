@@ -37,6 +37,14 @@ export const PERIOD_END_TIMES = [
   '21:00',
 ];
 
+// 学校夏季作息为每年 5 月 1 日至 9 月 30 日（首尾包含）。
+// 只有下午/晚上第 5–10 节整体后移 30 分钟，上午不变。
+export const SUMMER_START_MONTH = 5;
+export const SUMMER_START_DAY = 1;
+export const SUMMER_END_MONTH = 9;
+export const SUMMER_END_DAY = 30;
+export const SUMMER_OFFSET_MINUTES = 30;
+
 // 旧代码里直接引用过中文标签；保留常量，同时提供多语言版本。
 export const WEEKDAY_LABELS = WEEKDAY_SHORT.zh;
 
@@ -125,10 +133,36 @@ export function timeToMinutes(value) {
   return (hours || 0) * 60 + (minutes || 0);
 }
 
-export function getPeriodRange(startPeriod, endPeriod) {
+export function isSummerTime(date = new Date()) {
+  const month = date.getMonth() + 1;
+  const day = date.getDate();
+  const afterStart = month > SUMMER_START_MONTH || (month === SUMMER_START_MONTH && day >= SUMMER_START_DAY);
+  const beforeEnd = month < SUMMER_END_MONTH || (month === SUMMER_END_MONTH && day <= SUMMER_END_DAY);
+  return afterStart && beforeEnd;
+}
+
+function addMinutes(value, minutes) {
+  const total = timeToMinutes(value) + minutes;
+  return `${pad2(Math.floor(total / 60) % 24)}:${pad2(total % 60)}`;
+}
+
+/** 返回某一天实际使用的 10 节开始/结束时间；夏季只调整第 5–10 节。 */
+export function getPeriodSchedule(date = new Date()) {
+  const summer = isSummerTime(date);
+  const shift = (value, index) =>
+    summer && index >= 4 ? addMinutes(value, SUMMER_OFFSET_MINUTES) : value;
   return {
-    start: PERIOD_TIMES[startPeriod - 1] || '--:--',
-    end: PERIOD_END_TIMES[endPeriod - 1] || '--:--',
+    summer,
+    start: PERIOD_TIMES.map(shift),
+    end: PERIOD_END_TIMES.map(shift),
+  };
+}
+
+export function getPeriodRange(startPeriod, endPeriod, date = new Date()) {
+  const schedule = getPeriodSchedule(date);
+  return {
+    start: schedule.start[startPeriod - 1] || '--:--',
+    end: schedule.end[endPeriod - 1] || '--:--',
   };
 }
 

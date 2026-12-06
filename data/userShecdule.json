@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-01T00:00:00+08:00",
+  "events": [
+    {
+      "id": "demo-birthday",
+      "title": "生日",
+      "type": "celebration",
+      "allDay": true,
+      "date": "2026-12-05",
+      "endDate": "2026-12-05",
+      "start": null,
+      "end": null,
+      "location": "",
+      "note": "",
+      "color": "#D6409F",
+      "repeat": {
+        "type": "yearly"
+      }
+    }
+  ]
+}

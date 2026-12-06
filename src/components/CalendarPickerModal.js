@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useI18n } from '../i18n';
@@ -70,7 +70,14 @@ export default function CalendarPickerModal({ visible, value, title, onClose, on
   if (!visible) return null;
 
   return (
-    <View style={styles.root}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
+      <View style={styles.root}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
       <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
           <View style={styles.titleRow}>
@@ -208,16 +215,15 @@ export default function CalendarPickerModal({ visible, value, title, onClose, on
           </View>
         </View>
       </View>
+    </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   root: {
-    ...StyleSheet.absoluteFillObject,
+    flex: 1,
     justifyContent: 'flex-end',
     backgroundColor: 'rgba(20, 22, 26, 0.32)',
-    zIndex: 50,
-    elevation: 50,
   },
   sheet: {
     backgroundColor: colors.bg,

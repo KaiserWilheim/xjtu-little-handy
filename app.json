@@ -1,18 +1,18 @@
 {
   "expo": {
     "name": "西交日程小帮手",
-    "slug": "xjtu-schedule-helper",
+    "slug": "xjtu-little-handy",
     "orientation": "portrait",
     "newArchEnabled": false,
     "icon": "./assets/icon.png",
-    "scheme": "xjtu-schedule-helper",
+    "scheme": "xjtu-little-handy",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "top.htxg.xjtuschedule"
+      "bundleIdentifier": "top.htxg.xjtulilhandy"
     },
     "android": {
-      "package": "top.htxg.xjtuschedule",
+      "package": "top.htxg.xjtulilhandy",
       "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "backgroundColor": "#666666",
@@ -25,6 +25,6 @@
       "bundler": "metro",
       "favicon": "./assets/favicon.png"
     },
-    "version": "0.4.1"
+    "version": "0.5.3"
   }
 }

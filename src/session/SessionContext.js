@@ -137,8 +137,8 @@ export function SessionProvider({ children }) {
   }, [syncing, token]);
 
   const resolveConflict = useCallback(
-    async (conflictId, useOfficial) => {
-      const next = resolveScheduleConflict(conflictId, useOfficial);
+    async (conflictId, choice) => {
+      const next = resolveScheduleConflict(conflictId, choice);
       if (next && token) {
         await syncNow();
       }

@@ -1,0 +1,375 @@
+[
+  {
+    "id": "COMP401527",
+    "name": "数据库系统",
+    "teacher": "任雪斌",
+    "arrangements": [
+      {
+        "day": 6,
+        "week": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "start": 1,
+        "end": 4,
+        "place": "1-6066"
+      }
+    ]
+  },
+  {
+    "id": "COMP401727",
+    "name": "计算机视觉与模式识别",
+    "teacher": "苏远歧、王乐",
+    "arrangements": [
+      {
+        "day": 6,
+        "week": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "start": 5,
+        "end": 8,
+        "place": "3-6007"
+      }
+    ]
+  },
+  {
+    "id": "COMP401827",
+    "name": "算法设计与分析",
+    "teacher": "唐亚哲",
+    "arrangements": [
+      {
+        "day": 6,
+        "week": [
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "start": 1,
+        "end": 4,
+        "place": "3-6007"
+      }
+    ]
+  },
+  {
+    "id": "INDE400531",
+    "name": "数字环境下的创新策略",
+    "teacher": "李萌、裴雪、GiovanniBonaccorsi",
+    "arrangements": [
+      {
+        "day": 3,
+        "week": [
+          9
+        ],
+        "start": 1,
+        "end": 2,
+        "place": "5-6043"
+      },
+      {
+        "day": 3,
+        "week": [
+          6
+        ],
+        "start": 1,
+        "end": 4,
+        "place": "5-6043"
+      },
+      {
+        "day": 3,
+        "week": [
+          7,
+          8,
+          9
+        ],
+        "start": 3,
+        "end": 4,
+        "place": "5-2025"
+      },
+      {
+        "day": 4,
+        "week": [
+          7,
+          8
+        ],
+        "start": 5,
+        "end": 6,
+        "place": "3-6005"
+      },
+      {
+        "day": 5,
+        "week": [
+          7,
+          8,
+          9
+        ],
+        "start": 5,
+        "end": 8,
+        "place": "20-4104"
+      },
+      {
+        "day": 5,
+        "week": [
+          6
+        ],
+        "start": 5,
+        "end": 8,
+        "place": "5-6043"
+      }
+    ]
+  },
+  {
+    "id": "INDE401231",
+    "name": "创新程序设计",
+    "teacher": "ChristianPilato、王轩宇",
+    "arrangements": [
+      {
+        "day": 1,
+        "week": [
+          5,
+          6,
+          7,
+          8,
+          11,
+          12,
+          13,
+          14
+        ],
+        "start": 1,
+        "end": 4,
+        "place": "3-6005"
+      },
+      {
+        "day": 4,
+        "week": [
+          7,
+          8
+        ],
+        "start": 5,
+        "end": 8,
+        "place": "3-4088"
+      },
+      {
+        "day": 4,
+        "week": [
+          5,
+          6
+        ],
+        "start": 5,
+        "end": 8,
+        "place": "19-5111"
+      },
+      {
+        "day": 4,
+        "week": [
+          11,
+          12,
+          13,
+          14
+        ],
+        "start": 5,
+        "end": 8,
+        "place": "3-3088"
+      }
+    ]
+  },
+  {
+    "id": "INDE401331",
+    "name": "互联网产品与通讯技术",
+    "teacher": "GianniAntichi、Memedhelbrahimi、王轩宇",
+    "arrangements": [
+      {
+        "day": 2,
+        "week": [
+          8,
+          9,
+          10,
+          13
+        ],
+        "start": 1,
+        "end": 4,
+        "place": "20-3104"
+      },
+      {
+        "day": 5,
+        "week": [
+          8,
+          9,
+          10,
+          13
+        ],
+        "start": 1,
+        "end": 4,
+        "place": "20-3104"
+      }
+    ]
+  },
+  {
+    "id": "INDE402031",
+    "name": "数字化设计与动画制作",
+    "teacher": "石淑捷",
+    "arrangements": [
+      {
+        "day": 1,
+        "week": [
+          5,
+          6,
+          7,
+          8
+        ],
+        "start": 5,
+        "end": 8,
+        "place": "3-4088"
+      },
+      {
+        "day": 4,
+        "week": [
+          5,
+          6,
+          7,
+          8
+        ],
+        "start": 1,
+        "end": 4,
+        "place": "20-3104"
+      }
+    ]
+  },
+  {
+    "id": "INDE402131",
+    "name": "产品设计基础Ⅱ",
+    "teacher": "CarloEmilioStandoli、CarmenBruno、侯马骁",
+    "arrangements": [
+      {
+        "day": 1,
+        "week": [
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
+        "start": 5,
+        "end": 8,
+        "place": "20-3104"
+      },
+      {
+        "day": 4,
+        "week": [
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
+        "start": 1,
+        "end": 4,
+        "place": "20-3104"
+      }
+    ]
+  },
+  {
+    "id": "INDE500131",
+    "name": "项目管理（英）",
+    "teacher": "CostanzaMariani、MauroMancini、朱建",
+    "arrangements": [
+      {
+        "day": 3,
+        "week": [
+          6
+        ],
+        "start": 1,
+        "end": 4,
+        "place": "3-6007"
+      },
+      {
+        "day": 3,
+        "week": [
+          5,
+          7,
+          8
+        ],
+        "start": 1,
+        "end": 4,
+        "place": "5-6043"
+      },
+      {
+        "day": 5,
+        "week": [
+          4,
+          5,
+          7,
+          8
+        ],
+        "start": 5,
+        "end": 8,
+        "place": "3-6007"
+      }
+    ]
+  },
+  {
+    "id": "INDE900531",
+    "name": "设计实践-4",
+    "teacher": "MaximilianoErnestoRomero、杨增耀",
+    "arrangements": [
+      {
+        "day": 2,
+        "week": [
+          1,
+          2,
+          3,
+          5,
+          6,
+          7
+        ],
+        "start": 1,
+        "end": 4,
+        "place": "3-4088"
+      },
+      {
+        "day": 3,
+        "week": [
+          1,
+          2,
+          3,
+          6,
+          7
+        ],
+        "start": 5,
+        "end": 8,
+        "place": "3-4088"
+      },
+      {
+        "day": 5,
+        "week": [
+          1,
+          4,
+          5,
+          6,
+          7
+        ],
+        "start": 1,
+        "end": 4,
+        "place": "3-4088"
+      }
+    ]
+  }
+]

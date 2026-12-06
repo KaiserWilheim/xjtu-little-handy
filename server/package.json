@@ -1,8 +1,8 @@
-{
+﻿{
   "name": "xjtu-schedule-server",
   "version": "0.1.0",
   "private": true,
-  "description": "Node-RED backend for the XJTU schedule helper",
+  "description": "Node-RED backend for the XJTU Little Handy",
   "dependencies": {
     "cheerio": "^1.1.2"
   }

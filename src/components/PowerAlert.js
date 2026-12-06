@@ -1,10 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useI18n } from '../i18n';
 import { colors, radius, spacing } from '../theme';
 
-const POWER_PORTAL = 'https://ssn.xjtu.edu.cn/cems/index/mobile/pay';
 const WARNING_DAYS = 10;
 
 function formatMoney(value) {
@@ -19,7 +18,7 @@ export default function PowerAlert({
   roomName = '',
   roomShort = '',
   mode = 'always',
-  onRecharge,
+  onOpenTrend,
 }) {
   const { t } = useI18n();
   const hasDays = Number.isFinite(Number(daysLeft));
@@ -27,16 +26,6 @@ export default function PowerAlert({
 
   // “只在告急时提示”模式下，没有可估算天数或还没到阈值就不占位置。
   if (mode === 'low' && (!hasDays || !isWarning)) return null;
-
-  const handleRecharge = () => {
-    if (onRecharge) {
-      onRecharge();
-      return;
-    }
-    Linking.openURL(POWER_PORTAL).catch(() => {
-      Alert.alert(t('power.openFailedTitle'), t('power.openFailedBody'));
-    });
-  };
 
   const money = formatMoney(balance);
   const unavailable = !hasDays && !money;
@@ -47,7 +36,7 @@ export default function PowerAlert({
         ? t('power.message', { days: Math.max(0, Math.ceil(Number(daysLeft))) })
         : t('power.messageMuted', { days: Math.max(0, Math.ceil(Number(daysLeft))) })
       : t('power.balanceOnly', { amount: money });
-  const actionLabel = isWarning ? t('power.recharge') : t('power.view');
+  const actionLabel = t('power.view');
   const detail = [
     roomShort || roomName ? t('power.room', { room: roomShort || roomName }) : null,
     money ? t('power.balance', { amount: money }) : null,
@@ -77,7 +66,7 @@ export default function PowerAlert({
         ) : null}
       </View>
       <Pressable
-        onPress={handleRecharge}
+        onPress={onOpenTrend}
         style={({ pressed }) => [
           styles.action,
           isWarning ? styles.actionWarning : styles.actionMuted,

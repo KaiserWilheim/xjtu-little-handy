@@ -18,7 +18,7 @@ import * as cheerio from 'cheerio';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // 本地：<项目根>/server/scripts/ → 项目根是 server 的上一级。
-// 服务器：/opt/xjtu-schedule-server/scripts/ → 服务器根就是 server 目录本身。
+// 服务器：<server-dir>/scripts/ → 服务器根就是 server 目录本身。
 const PARENT_DIR = path.dirname(__dirname);
 const PROJECT_ROOT =
   path.basename(PARENT_DIR) === 'server' ? path.resolve(PARENT_DIR, '..') : PARENT_DIR;

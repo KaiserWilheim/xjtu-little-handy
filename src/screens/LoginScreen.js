@@ -33,7 +33,7 @@ const COPY = {
     secure: '账号密码只提交给学校统一认证，不经过本项目服务器。',
   },
   en: {
-    title: 'Sign in to XJTU Schedule',
+    title: 'Sign in to XJTU Little Handy',
     hint: 'Complete the official sign-in below. Your timetable will be imported automatically.',
     loading: 'Reading your session…',
     success: 'Signed in. Syncing timetable…',

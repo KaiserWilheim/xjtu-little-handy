@@ -2,10 +2,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
 import {
+  DEFAULT_COURSE_LEAD,
   DEFAULT_POWER_ALERT_MODE,
   ELECTRICITY_ROOM_KEY,
   ELECTRICITY_ROOM_NAME,
   POWER_ALERT_MODE_KEY,
+  REMINDER_COURSE_KEY,
+  REMINDER_COURSE_LEAD_KEY,
+  REMINDER_POWER_KEY,
+  REMINDER_SCHEDULE_KEY,
 } from '../config';
 
 export const POWER_MODE_ALWAYS = 'always';
@@ -108,4 +113,101 @@ export async function setElectricityRoomName(nextName) {
   } catch {
     // Best effort; the runtime value still changes for this session.
   }
+}
+
+// ---------------------------------------------------------------------------
+// 通知设置（课前 / 调课 / 电费）
+// ---------------------------------------------------------------------------
+// useSyncExternalStore 要求快照稳定，所以这里只缓存一个对象，改动时整体替换。
+const DEFAULT_REMINDER_SETTINGS = {
+  courseEnabled: true,
+  courseLead: DEFAULT_COURSE_LEAD,
+  scheduleAlerts: true,
+  powerAlerts: true,
+};
+
+let reminderSettings = { ...DEFAULT_REMINDER_SETTINGS };
+let reminderLoaded = false;
+const reminderListeners = new Set();
+
+function publishReminderSettings(next) {
+  reminderSettings = { ...reminderSettings, ...next };
+  reminderListeners.forEach((listener) => listener());
+}
+
+export function getReminderSettings() {
+  return reminderSettings;
+}
+
+export function subscribeReminderSettings(listener) {
+  reminderListeners.add(listener);
+  return () => reminderListeners.delete(listener);
+}
+
+export function useReminderSettings() {
+  return useSyncExternalStore(
+    subscribeReminderSettings,
+    getReminderSettings,
+    () => DEFAULT_REMINDER_SETTINGS,
+  );
+}
+
+function parseLead(value, fallback) {
+  const minutes = Number(value);
+  return [5, 10, 15, 20, 25, 30].includes(minutes) ? minutes : fallback;
+}
+
+export async function loadReminderPreferences() {
+  if (reminderLoaded) return reminderSettings;
+  reminderLoaded = true;
+  try {
+    const [course, lead, schedule, power] = await Promise.all([
+      AsyncStorage.getItem(REMINDER_COURSE_KEY),
+      AsyncStorage.getItem(REMINDER_COURSE_LEAD_KEY),
+      AsyncStorage.getItem(REMINDER_SCHEDULE_KEY),
+      AsyncStorage.getItem(REMINDER_POWER_KEY),
+    ]);
+    publishReminderSettings({
+      courseEnabled: course === null ? true : course === '1',
+      courseLead: parseLead(lead, DEFAULT_COURSE_LEAD),
+      scheduleAlerts: schedule === null ? true : schedule === '1',
+      powerAlerts: power === null ? true : power === '1',
+    });
+  } catch {
+    // 读取失败就用默认值，不影响 App 启动。
+  }
+  return reminderSettings;
+}
+
+async function persistReminder(key, enabled) {
+  try {
+    await AsyncStorage.setItem(key, enabled ? '1' : '0');
+  } catch {
+    // 本次运行仍然生效。
+  }
+}
+
+export async function setCourseReminderEnabled(enabled) {
+  publishReminderSettings({ courseEnabled: Boolean(enabled) });
+  await persistReminder(REMINDER_COURSE_KEY, Boolean(enabled));
+}
+
+export async function setCourseReminderLead(minutes) {
+  const lead = parseLead(minutes, DEFAULT_COURSE_LEAD);
+  publishReminderSettings({ courseLead: lead });
+  try {
+    await AsyncStorage.setItem(REMINDER_COURSE_LEAD_KEY, String(lead));
+  } catch {
+    // 同上。
+  }
+}
+
+export async function setScheduleAlertsEnabled(enabled) {
+  publishReminderSettings({ scheduleAlerts: Boolean(enabled) });
+  await persistReminder(REMINDER_SCHEDULE_KEY, Boolean(enabled));
+}
+
+export async function setPowerAlertsEnabled(enabled) {
+  publishReminderSettings({ powerAlerts: Boolean(enabled) });
+  await persistReminder(REMINDER_POWER_KEY, Boolean(enabled));
 }

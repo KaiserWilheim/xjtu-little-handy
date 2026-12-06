@@ -149,7 +149,7 @@ export default function OtherSettingsScreen({ onBack }) {
     runIdRef.current = runId;
     const expectedSize = Number(update.size) || 0;
     const directory = updateDirectory();
-    const target = `${directory}xjtu-schedule-helper-${update.version || 'latest'}.apk`;
+    const target = `${directory}xjtu-little-handy-${update.version || 'latest'}.apk`;
     setPhase('downloading');
     setProgress(0);
     setReceived(0);

@@ -11,7 +11,7 @@ module.exports = {
   functionExternalModules: true,
   functionGlobalContext: {
     // Node-RED 只负责 HTTP 入口；业务逻辑集中在这个模块里，便于测试和复用。
-    api: require('/opt/xjtu-schedule-server/lib/api.js'),
+    api: require('./lib/api.js'),
   },
   logging: {
     console: {

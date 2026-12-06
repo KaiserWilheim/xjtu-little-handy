@@ -1,56 +1,59 @@
-# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
-
-# dependencies
+# Dependencies
 node_modules/
+server/node_modules/
 
-# Expo
+# Expo / web / preview output
 .expo/
 dist/
+dist-web/
 web-build/
 expo-env.d.ts
-
-# Native
-.kotlin/
-*.orig.*
-*.jks
-*.p8
-*.p12
-*.key
-*.mobileprovision
-
-# Metro
 .metro-health-check*
-
-# debug
-npm-debug.*
-yarn-debug.*
-yarn-error.*
-
-# macOS
-.DS_Store
-*.pem
-
-# local env files
-.env*.local
-
-# local IDE / preview artifacts
-.idea/
 _preview/
 _web-check/
 _web-preview/
 _android-preview/
 _tools/
 _expo_scaffold/
-dist-web/
 
-# server runtime data / saved login page
-server/data/*.json
+# Android build output and local SDK config
+android/.gradle/
+android/build/
+android/app/build/
+android/.cxx/
+android/.kotlin/
+android/.idea/
+android/captures/
+android/local.properties
+*.apk
+*.aab
+
+# Signing: android/app/debug.keystore is intentionally tracked so local
+# release builds keep the same signature. Never commit a real release key.
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Server runtime data (keep only .gitkeep files)
+server/data/*
+!server/data/.gitkeep
 server/input/*
 !server/input/.gitkeep
+server/users/
+server/tokens.json
+server/secret.key
 
-# typescript
+# Local environment / IDE / logs
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
+*.log
+_build-*
+*.orig.*
 *.tsbuildinfo
-
-# generated native folders
-/ios
-/android
+.DS_Store
+Thumbs.db

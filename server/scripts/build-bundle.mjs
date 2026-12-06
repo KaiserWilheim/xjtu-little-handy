@@ -7,8 +7,8 @@
  *   → <项目根>/data/bundle.json
  *
  * 服务器：
- *   node server/scripts/build-bundle.mjs /opt/xjtu-schedule-server/data
- *   → /opt/xjtu-schedule-server/data/bundle.json
+ *   node server/scripts/build-bundle.mjs server/data
+ *   → server/data/bundle.json
  */
 import fs from 'node:fs';
 import path from 'node:path';

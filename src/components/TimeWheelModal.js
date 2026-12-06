@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useI18n } from '../i18n';
@@ -12,46 +12,73 @@ const VISIBLE_ITEMS = 5;
 
 function Wheel({ values, value, onChange, visible }) {
   const ref = useRef(null);
-  const lastValueRef = useRef(value);
+  const lastCommittedRef = useRef(value);
+  const activeIndexRef = useRef(Math.max(0, values.indexOf(value)));
+  const [activeIndex, setActiveIndex] = useState(activeIndexRef.current);
   const positionedRef = useRef(false);
+  const aligningRef = useRef(false);
+
+  const indexFor = (offsetY) =>
+    Math.max(0, Math.min(values.length - 1, Math.round(offsetY / ITEM_HEIGHT)));
+
+  const paint = (index) => {
+    if (index === activeIndexRef.current) return;
+    activeIndexRef.current = index;
+    setActiveIndex(index);
+  };
+
+  const commit = (index) => {
+    const next = values[index];
+    if (next === lastCommittedRef.current) return;
+    lastCommittedRef.current = next;
+    onChange(next);
+  };
+
+  const alignTo = (index) => {
+    if (aligningRef.current) return;
+    aligningRef.current = true;
+    ref.current?.scrollTo({ y: index * ITEM_HEIGHT, animated: false });
+    // 下一帧再解锁，避免程序化滚动引发重复对齐。
+    requestAnimationFrame(() => {
+      aligningRef.current = false;
+    });
+  };
+
+  const settle = (event, animated = false) => {
+    const index = indexFor(event.nativeEvent.contentOffset.y);
+    paint(index);
+    commit(index);
+    alignTo(index, animated);
+  };
 
   const positionToValue = () => {
     if (!visible || positionedRef.current) return;
     const index = Math.max(0, values.indexOf(value));
     ref.current?.scrollTo({ y: index * ITEM_HEIGHT, animated: false });
+    activeIndexRef.current = index;
+    setActiveIndex(index);
     positionedRef.current = true;
   };
 
   useEffect(() => {
     if (!visible) return undefined;
     positionedRef.current = false;
-    lastValueRef.current = value;
+    lastCommittedRef.current = value;
     const timer = setTimeout(positionToValue, 80);
     return () => clearTimeout(timer);
     // Only reposition when the modal opens; scrolling updates the value itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
-  const readIndex = (event) =>
-    Math.max(
-      0,
-      Math.min(values.length - 1, Math.round(event.nativeEvent.contentOffset.y / ITEM_HEIGHT)),
-    );
-
-  const updateValue = (event) => {
-    const index = readIndex(event);
-    const next = values[index];
-    if (next !== lastValueRef.current) {
-      lastValueRef.current = next;
-      onChange(next);
-    }
+  // 滚动时只更新本地高亮，不回调父组件，避免整个弹层跟着每 32ms 重渲染。
+  const handleScroll = (event) => {
+    paint(indexFor(event.nativeEvent.contentOffset.y));
   };
 
-  const snapToIndex = (event) => {
-    const index = readIndex(event);
-    updateValue(event);
-    // snapToInterval 偶尔会停在两格之间；松手后显式对齐到正中央。
-    ref.current?.scrollTo({ y: index * ITEM_HEIGHT, animated: true });
+  // 松手时若还有惯性，交给 onMomentumScrollEnd；只有速度接近 0 才立即对齐。
+  const handleDragEnd = (event) => {
+    const velocity = Math.abs(Number(event.nativeEvent.velocity?.y) || 0);
+    if (velocity < 0.05) settle(event);
   };
 
   return (
@@ -62,17 +89,19 @@ function Wheel({ values, value, onChange, visible }) {
         showsVerticalScrollIndicator={false}
         snapToInterval={ITEM_HEIGHT}
         decelerationRate="fast"
+        overScrollMode="never"
+        removeClippedSubviews={false}
         contentContainerStyle={{ paddingVertical: ITEM_HEIGHT * 2 }}
         onContentSizeChange={positionToValue}
         onLayout={positionToValue}
-        onMomentumScrollEnd={snapToIndex}
-        onScrollEndDrag={snapToIndex}
-        onScroll={updateValue}
+        onScroll={handleScroll}
         scrollEventThrottle={32}
+        onScrollEndDrag={handleDragEnd}
+        onMomentumScrollEnd={settle}
       >
-        {values.map((item) => (
+        {values.map((item, index) => (
           <View key={item} style={styles.wheelItem}>
-            <Text style={[styles.wheelText, item === value && styles.wheelTextActive]}>
+            <Text style={[styles.wheelText, index === activeIndex && styles.wheelTextActive]}>
               {pad2(item)}
             </Text>
           </View>
@@ -103,9 +132,16 @@ export default function TimeWheelModal({ visible, value, title, onClose, onSelec
   if (!visible) return null;
 
   return (
-    <View style={styles.root}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-      <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
+      <View style={styles.root}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
           <View style={styles.titleRow}>
             <Text style={styles.title}>{title}</Text>
             <Pressable onPress={onClose} hitSlop={10} style={styles.close}>
@@ -137,16 +173,15 @@ export default function TimeWheelModal({ visible, value, title, onClose, onSelec
           </View>
         </View>
       </View>
+    </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   root: {
-    ...StyleSheet.absoluteFillObject,
+    flex: 1,
     justifyContent: 'flex-end',
     backgroundColor: 'rgba(20, 22, 26, 0.32)',
-    zIndex: 50,
-    elevation: 50,
   },
   sheet: {
     backgroundColor: colors.bg,

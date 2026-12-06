@@ -1,0 +1,13 @@
+# Example only. Replace <your-domain> and adjust paths for your host.
+<your-domain> {
+    handle /api/* {
+        reverse_proxy 127.0.0.1:1880
+    }
+    handle_path /app/* {
+        root * /srv/app
+        file_server
+    }
+    handle {
+        respond "xjtu-schedule-server" 200
+    }
+}

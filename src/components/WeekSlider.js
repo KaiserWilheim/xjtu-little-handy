@@ -13,7 +13,7 @@ function clampWeek(value, max) {
  * 拖动/点击时只更新滑块自己的“草稿值”，松手后才通过 onChange 提交一次；
  * 这样不会在拖动过程中反复滚动课表，也就不会和课表分页互相拉扯。
  */
-export default function WeekSlider({ value, max = 16, onChange, onPreview }) {
+export default function WeekSlider({ value, max = 18, onChange, onPreview }) {
   const [draft, setDraft] = useState(() => clampWeek(value, max));
   const [trackWidth, setTrackWidth] = useState(0);
   const widthRef = useRef(0);

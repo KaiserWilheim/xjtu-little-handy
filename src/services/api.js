@@ -3,8 +3,9 @@ import { DEMO_POWER, getTodaySchedule, getWeekCourses } from '../data/schedule';
 
 export { API_BASE_URL };
 
-// 域名走 Cloudflare 灰云；这个 IP 是同一台 Caddy，用于 DNS/证书异常时兜底。
-export const API_FALLBACK_BASE_URL = 'http://47.95.212.189/api';
+// 可选兜底地址，通过环境变量注入；公开仓库不硬编码服务器 IP。
+export const API_FALLBACK_BASE_URL =
+  process.env.EXPO_PUBLIC_API_FALLBACK_BASE_URL || '';
 
 const REQUEST_TIMEOUT_MS = 8000;
 const LOGIN_TIMEOUT_MS = 30000;
@@ -112,6 +113,19 @@ function daysUntil(dateValue) {
   return Math.max(0, Math.ceil((targetDay.getTime() - today.getTime()) / 86400000));
 }
 
+function normalizePowerHistory(value) {
+  return (Array.isArray(value) ? value : [])
+    .filter(
+      (item) =>
+        item?.at &&
+        Number.isFinite(Number(item.balance)) &&
+        Number.isFinite(Date.parse(item.at)),
+    )
+    .map((item) => ({ at: item.at, balance: Number(item.balance) }))
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    .slice(-8);
+}
+
 export async function fetchPowerStatus(token, roomId = '', roomName = '') {
   try {
     const params = new URLSearchParams();
@@ -137,6 +151,7 @@ export async function fetchPowerStatus(token, roomId = '', roomName = '') {
       currency: payload.currency || 'CNY',
       thresholdDays: Number(payload.thresholdDays) || 10,
       depletionDate: payload.depletionDate || null,
+      history: normalizePowerHistory(payload.history),
       fetchedAt: payload.fetchedAt || null,
       offline: false,
     };
@@ -151,6 +166,7 @@ export async function fetchPowerStatus(token, roomId = '', roomName = '') {
       currency: 'CNY',
       thresholdDays: 10,
       depletionDate: null,
+      history: [],
       offline: true,
       // 把服务端的错误码带出来，UI 才能区分“官网没选房间”和“电费服务暂时不可用”，
       // 不再把所有失败都显示成“尚未选择缴费地址”。

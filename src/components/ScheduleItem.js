@@ -19,15 +19,15 @@ export default function ScheduleItem({ item, onPress }) {
       accessibilityRole="button"
       accessibilityLabel={`${item.title}，${timeLabel}${extra}${noteLabel}`}
     >
-      <View style={styles.timeCol}>
+      <View style={styles.timeSche}>
         {item.allDay ? (
           <Text style={styles.allDay}>{t('schedule.allDay')}</Text>
         ) : (
-          <>
-            <Text style={styles.time}>{item.start}</Text>
-            <View style={styles.timeLine} />
-            <Text style={styles.time}>{item.end}</Text>
-          </>
+          <View style={styles.timeCol}>
+            <Text style={styles.timeText}>{item.start}</Text>
+            <View style={styles.timeLine}></View>
+            <Text style={styles.timeText}>{item.end}</Text>
+          </View>
         )}
       </View>
 
@@ -87,20 +87,24 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.78,
   },
-  timeCol: {
+  timeSche: {
     width: 54,
-    paddingTop: 14,
     alignItems: 'flex-start',
+    justifyContent: 'center',
   },
-  time: {
+  timeCol: {
+    alighItems: 'center',
+    justifyContent: 'space-between',
+  },
+  timeText: {
     color: colors.ink,
     fontSize: 13,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   timeLine: {
-    width: 1,
-    height: 8,
+    width: 2,
+    height: 6,
     backgroundColor: colors.line,
     marginVertical: 2,
   },

@@ -129,14 +129,20 @@ export default function ProfileScreen() {
               {t('profile.studentId', { id: user.studentId })}
             </Text>
           </View>
-          <View style={styles.statusBadge}>
+          <View style={[
+                styles.statusBadge,
+                sessionState === 'offline' && styles.statusBadgeOffline,
+              ]}>
             <View
               style={[
                 styles.statusDot,
                 sessionState === 'offline' && styles.statusDotOffline,
               ]}
             />
-            <Text style={styles.statusText}>
+            <Text style={[
+                styles.statusText,
+                sessionState === 'offline' && styles.statusTextOffline,
+              ]}>
               {sessionState === 'checking'
                 ? t('profile.sessionChecking')
                 : sessionState === 'online'
@@ -164,17 +170,12 @@ export default function ProfileScreen() {
           <SettingsRow
             icon="notifications-outline"
             label={t('profile.reminders')}
-            subtitle={
-              powerMode === POWER_MODE_ALWAYS
-                ? t('profile.remindersAlways')
-                : t('profile.remindersLow')
-            }
+            subtitle={t('profile.remindersInfo')}
             onPress={() => setPage('reminders')}
           />
           <SettingsRow
             icon="calendar-outline"
             label={t('profile.events')}
-            subtitle={t('profile.eventsSub')}
             onPress={() => setPage('events')}
           />
           <SettingsRow
@@ -362,7 +363,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: radius.pill,
-    backgroundColor: '#E8F8F0',
+    backgroundColor: '#DAF2E6',
+  },
+  statusBadgeOffline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    backgroundColor: '#F2DCDA',
   },
   statusDot: {
     width: 5,
@@ -375,7 +384,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.danger,
   },
   statusText: {
-    color: '#087443',
+    color: '#06733C',
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  statusTextOffline: {
+    color: '#730F06',
     fontSize: 10.5,
     fontWeight: '700',
   },

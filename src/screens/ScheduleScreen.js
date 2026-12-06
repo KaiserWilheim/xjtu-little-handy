@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import EmptyState from '../components/EmptyState';
 import PowerAlert from '../components/PowerAlert';
+import PowerTrendModal from '../components/PowerTrendModal';
 import ScheduleItem from '../components/ScheduleItem';
 import {
   getTodaySchedule,
@@ -45,6 +46,7 @@ export default function ScheduleScreen() {
   const [allDayContentHeight, setAllDayContentHeight] = useState(0);
   const [serverState, setServerState] = useState('checking');
   const [power, setPower] = useState(null);
+  const [trendOpen, setTrendOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
   const revision = useScheduleRevision();
@@ -251,10 +253,21 @@ export default function ScheduleScreen() {
               roomName={power.roomName || ''}
               roomShort={power.roomShort || ''}
               mode={powerMode}
+              onOpenTrend={() => setTrendOpen(true)}
             />
           </View>
         ) : null}
       </View>
+      <PowerTrendModal
+        visible={trendOpen}
+        onClose={() => setTrendOpen(false)}
+        balance={power?.balance}
+        daysLeft={power?.daysLeft}
+        roomName={power?.roomName || ''}
+        roomShort={power?.roomShort || ''}
+        history={power?.history || []}
+        thresholdDays={power?.thresholdDays || POWER_THRESHOLD_DAYS}
+      />
       <EventEditorScreen
         visible={editorOpen}
         event={editingEvent}

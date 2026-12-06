@@ -13,7 +13,7 @@ const path = require('node:path');
 
 const cheerio = require('cheerio');
 
-const ROOT = process.env.XJTU_SERVER_ROOT || '/opt/xjtu-schedule-server';
+const ROOT = process.env.XJTU_SERVER_ROOT || path.resolve(__dirname, '..');
 const DATA_DIR = path.join(ROOT, 'data');
 const USERS_DIR = path.join(ROOT, 'users');
 const TOKENS_FILE = path.join(ROOT, 'tokens.json');
@@ -945,6 +945,14 @@ async function resolveRoom(cookies, roomIdOverride = '', roomNameOverride = '') 
   );
 }
 
+function toPowerHistory(readings) {
+  return (Array.isArray(readings) ? readings : [])
+    .filter((item) => item?.at && Number.isFinite(Number(item.balance)))
+    .sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime())
+    .slice(-8)
+    .map((item) => ({ at: item.at, balance: Number(item.balance) }));
+}
+
 function predictElectricity(readings, balance, roomId, roomName, now) {
   const dayMs = 24 * 60 * 60 * 1000;
   const sorted = (Array.isArray(readings) ? readings : [])
@@ -1117,6 +1125,7 @@ async function fetchElectricity(cookies, studentId, roomIdOverride = '', roomNam
     isLow: prediction.isLow,
     thresholdDays: POWER_THRESHOLD_DAYS,
     source: 'ssn',
+    history: toPowerHistory(prediction.readings),
     fetchedAt: now.toISOString(),
   };
 }
@@ -1467,6 +1476,7 @@ module.exports = {
   fetchOfficialData,
   applyAdjustments,
   predictElectricity,
+  toPowerHistory,
   resolveRoom,
   canonicalRoomKey,
   getRoomLeaves,

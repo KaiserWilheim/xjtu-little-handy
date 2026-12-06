@@ -234,7 +234,6 @@ export default function UserEventsScreen({ onBack }) {
           <View style={styles.empty}>
             <Ionicons name="calendar-outline" size={30} color={colors.faint} />
             <Text style={styles.emptyTitle}>{t('event.manageEmpty')}</Text>
-            <Text style={styles.emptyBody}>{t('event.manageHint')}</Text>
           </View>
         }
       />

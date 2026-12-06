@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import {
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -13,12 +14,17 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import CalendarPickerModal from '../components/CalendarPickerModal';
+import LeadPickerModal from '../components/LeadPickerModal';
 import TimeWheelModal from '../components/TimeWheelModal';
+import TypePickerModal from '../components/TypePickerModal';
+import { DEFAULT_EVENT_LEAD } from '../config';
 import { upsertUserEvent } from '../data/schedule';
-import { DEFAULT_EVENT_TYPE, EVENT_TYPES, getEventType } from '../data/eventTypes';
+import { DEFAULT_EVENT_TYPE, getEventType } from '../data/eventTypes';
+import { getReminderSettings } from '../services/preferences';
+import { syncAllReminders } from '../services/reminders';
 import { useI18n } from '../i18n';
 import { useSession } from '../session/SessionContext';
 import { colors, radius, spacing } from '../theme';
@@ -34,13 +40,15 @@ function defaultDraft(event, defaultDate) {
     title: event?.title || '',
     type,
     color: event?.color || getEventType(type).color,
-    allDay: Boolean(event?.allDay),
+    allDay: type !== 'exam' && Boolean(event?.allDay),
     date,
     endDate,
     start: event?.start || '08:00',
     end: event?.end || '09:00',
     location: event?.location || '',
     note: event?.note || '',
+    reminderEnabled: Boolean(event?.reminder?.enabled),
+    reminderLead: Number(event?.reminder?.leadMinutes) || DEFAULT_EVENT_LEAD,
     repeatType: repeat.type || 'none',
     weekdays:
       repeat.type === 'weekly' && Array.isArray(repeat.weekdays) && repeat.weekdays.length
@@ -56,20 +64,23 @@ function defaultDraft(event, defaultDate) {
 export default function EventEditorScreen({ visible, event, defaultDate, onClose, onSaved }) {
   const { t, locale } = useI18n();
   const { syncNow } = useSession();
-  const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState(() => defaultDraft(event, defaultDate));
-  const [datePicker, setDatePicker] = useState(null);
-  const [timePicker, setTimePicker] = useState(null);
-  const [typePickerOpen, setTypePickerOpen] = useState(false);
+  // 只保留一个 picker：打开任意选择器都会替换掉上一个，从根上防止弹层叠加。
+  const [picker, setPicker] = useState(null);
+
+  const openPicker = (next) => {
+    Keyboard.dismiss();
+    setPicker(next);
+  };
+  const closePicker = () => setPicker(null);
   const weekdayLabels = getWeekdayLabels(locale);
   const selectedType = getEventType(draft.type);
+  const isExam = draft.type === 'exam';
 
   useEffect(() => {
     if (visible) {
       setDraft(defaultDraft(event, defaultDate));
-      setDatePicker(null);
-      setTimePicker(null);
-      setTypePickerOpen(false);
+      setPicker(null);
     }
   }, [visible, event, defaultDate]);
 
@@ -95,7 +106,7 @@ export default function EventEditorScreen({ visible, event, defaultDate, onClose
     });
   };
 
-  const save = async () => {
+  const save = async (force = false) => {
     const title = draft.title.trim();
     if (!title) {
       Alert.alert(t('common.error'), t('event.invalidTitle'));
@@ -109,7 +120,8 @@ export default function EventEditorScreen({ visible, event, defaultDate, onClose
       Alert.alert(t('common.error'), t('event.invalidDateRange'));
       return;
     }
-    if (!draft.allDay) {
+    const allDay = isExam ? false : draft.allDay;
+    if (!allDay) {
       if (
         timeToMinutes(draft.start) >= timeToMinutes(draft.end) &&
         draft.date === draft.endDate
@@ -127,15 +139,28 @@ export default function EventEditorScreen({ visible, event, defaultDate, onClose
       return;
     }
 
+    const dayAnchor = parseDateKey(draft.date);
+    const reminderAt = allDay
+      ? 0
+      : dayAnchor.getTime() +
+        (timeToMinutes(draft.start) - (Number(draft.reminderLead) || DEFAULT_EVENT_LEAD)) * 60000;
+    if (!force && draft.reminderEnabled && !allDay && reminderAt <= Date.now() + 60000) {
+      Alert.alert(t('event.reminderTooLateTitle'), t('event.reminderTooLateBody'), [
+        { text: t('event.reminderTooLateBack'), style: 'cancel' },
+        { text: t('event.reminderTooLateSave'), onPress: () => save(true) },
+      ]);
+      return;
+    }
+
     const nextEvent = {
       id: event?.id || `personal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       title,
       type: draft.type,
-      allDay: draft.allDay,
+      allDay,
       date: draft.date,
       endDate: draft.endDate,
-      start: draft.allDay ? null : draft.start,
-      end: draft.allDay ? null : draft.end,
+      start: allDay ? null : draft.start,
+      end: allDay ? null : draft.end,
       location: draft.location.trim(),
       note: draft.note.trim(),
       color: getEventType(draft.type).color,
@@ -147,15 +172,27 @@ export default function EventEditorScreen({ visible, event, defaultDate, onClose
             : draft.repeatType === 'yearly'
               ? { type: 'yearly' }
               : { type: 'none' },
+      // 全天事件没有明确的"几点开始"，所以强制关掉提醒。
+      reminder: {
+        enabled: allDay ? false : Boolean(draft.reminderEnabled),
+        leadMinutes: Number(draft.reminderLead) || DEFAULT_EVENT_LEAD,
+      },
     };
     upsertUserEvent(nextEvent);
+    // 保存后立即重排，避免只依赖 App 的防抖同步或服务器回包。
+    syncAllReminders(getReminderSettings()).catch(() => {});
     onSaved?.(nextEvent);
     onClose?.();
     syncNow?.().catch(() => {});
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="fullScreen"
+      onRequestClose={() => (picker ? closePicker() : onClose?.())}
+    >
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <View style={styles.header}>
           <Pressable
@@ -195,15 +232,13 @@ export default function EventEditorScreen({ visible, event, defaultDate, onClose
             <TextInput
               value={draft.title}
               onChangeText={(value) => patch('title', value)}
-              placeholder={t('event.titlePlaceholder')}
-              placeholderTextColor={colors.faint}
               style={styles.input}
               maxLength={60}
             />
 
             <Text style={styles.label}>{t('event.type')}</Text>
             <Pressable
-              onPress={() => setTypePickerOpen(true)}
+              onPress={() => openPicker('type')}
               style={({ pressed }) => [styles.fieldButton, pressed && styles.pressed]}
               accessibilityRole="button"
               accessibilityLabel={t('event.type')}
@@ -218,41 +253,48 @@ export default function EventEditorScreen({ visible, event, defaultDate, onClose
             <View style={styles.switchRow}>
               <Text style={styles.switchLabel}>{t('event.allDay')}</Text>
               <Switch
-                value={draft.allDay}
-                onValueChange={(value) => patch('allDay', value)}
+                value={isExam ? false : draft.allDay}
+                onValueChange={(value) => patch('allDay', isExam ? false : value)}
+                disabled={isExam}
+                accessibilityState={{ disabled: isExam }}
                 trackColor={{ false: colors.line, true: colors.accent }}
                 thumbColor={colors.white}
               />
             </View>
 
-            <Text style={styles.label}>{t('event.startDate')}</Text>
-            <Pressable
-              onPress={() => setDatePicker('start')}
-              style={({ pressed }) => [styles.fieldButton, pressed && styles.pressed]}
-              accessibilityRole="button"
-              accessibilityLabel={t('event.startDate')}
-            >
-              <Text style={styles.fieldValue}>{draft.date}</Text>
-              <Ionicons name="calendar-outline" size={18} color={colors.muted} />
-            </Pressable>
-
-            <Text style={styles.label}>{t('event.endDate')}</Text>
-            <Pressable
-              onPress={() => setDatePicker('end')}
-              style={({ pressed }) => [styles.fieldButton, pressed && styles.pressed]}
-              accessibilityRole="button"
-              accessibilityLabel={t('event.endDate')}
-            >
-              <Text style={styles.fieldValue}>{draft.endDate}</Text>
-              <Ionicons name="calendar-outline" size={18} color={colors.muted} />
-            </Pressable>
+            <View style={styles.timeRow}>
+              <View style={styles.timeCol}>
+                <Text style={styles.label}>{t('event.startDate')}</Text>
+                <Pressable
+                  onPress={() => openPicker('date-start')}
+                  style={({ pressed }) => [styles.fieldButton, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('event.startDate')}
+                >
+                  <Text style={styles.fieldValue}>{draft.date}</Text>
+                  <Ionicons name="calendar-outline" size={18} color={colors.muted} />
+                </Pressable>
+              </View>
+              <View style={styles.timeCol}>
+                <Text style={styles.label}>{t('event.endDate')}</Text>
+                <Pressable
+                  onPress={() => openPicker('date-end')}
+                  style={({ pressed }) => [styles.fieldButton, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('event.endDate')}
+                >
+                  <Text style={styles.fieldValue}>{draft.endDate}</Text>
+                  <Ionicons name="calendar-outline" size={18} color={colors.muted} />
+                </Pressable>
+              </View>
+            </View>
 
             {!draft.allDay ? (
               <View style={styles.timeRow}>
                 <View style={styles.timeCol}>
                   <Text style={styles.label}>{t('event.start')}</Text>
                   <Pressable
-                    onPress={() => setTimePicker('start')}
+                    onPress={() => openPicker('time-start')}
                     style={({ pressed }) => [styles.fieldButton, pressed && styles.pressed]}
                     accessibilityRole="button"
                     accessibilityLabel={t('event.start')}
@@ -264,7 +306,7 @@ export default function EventEditorScreen({ visible, event, defaultDate, onClose
                 <View style={styles.timeCol}>
                   <Text style={styles.label}>{t('event.end')}</Text>
                   <Pressable
-                    onPress={() => setTimePicker('end')}
+                    onPress={() => openPicker('time-end')}
                     style={({ pressed }) => [styles.fieldButton, pressed && styles.pressed]}
                     accessibilityRole="button"
                     accessibilityLabel={t('event.end')}
@@ -274,6 +316,33 @@ export default function EventEditorScreen({ visible, event, defaultDate, onClose
                   </Pressable>
                 </View>
               </View>
+            ) : null}
+
+            {!draft.allDay ? (
+              <>
+                <View style={styles.switchRow}>
+                  <Text style={styles.switchLabel}>{t('event.reminderSwitch')}</Text>
+                  <Switch
+                    value={draft.reminderEnabled}
+                    onValueChange={(value) => patch('reminderEnabled', value)}
+                    trackColor={{ false: colors.line, true: colors.accent }}
+                    thumbColor={colors.white}
+                  />
+                </View>
+                {draft.reminderEnabled ? (
+                  <Pressable
+                    onPress={() => openPicker('reminder-lead')}
+                    style={({ pressed }) => [styles.fieldButton, pressed && styles.pressed]}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('reminder.lead')}
+                  >
+                    <Text style={styles.fieldValue}>
+                      {t('reminder.minutes', { n: draft.reminderLead })}
+                    </Text>
+                    <Ionicons name="alarm-outline" size={18} color={colors.muted} />
+                  </Pressable>
+                ) : null}
+              </>
             ) : null}
 
             <Text style={styles.label}>{t('event.repeat')}</Text>
@@ -364,13 +433,13 @@ export default function EventEditorScreen({ visible, event, defaultDate, onClose
         </KeyboardAvoidingView>
 
         <CalendarPickerModal
-          visible={datePicker !== null}
-          value={datePicker === 'end' ? draft.endDate : draft.date}
-          title={datePicker === 'end' ? t('event.endDate') : t('event.startDate')}
-          onClose={() => setDatePicker(null)}
+          visible={picker === 'date-start' || picker === 'date-end'}
+          value={picker === 'date-end' ? draft.endDate : draft.date}
+          title={picker === 'date-end' ? t('event.endDate') : t('event.startDate')}
+          onClose={closePicker}
           onSelect={(value) => {
             setDraft((current) =>
-              datePicker === 'end'
+              picker === 'date-end'
                 ? { ...current, endDate: value < current.date ? current.date : value }
                 : {
                     ...current,
@@ -378,72 +447,49 @@ export default function EventEditorScreen({ visible, event, defaultDate, onClose
                     endDate: current.endDate < value ? value : current.endDate,
                   },
             );
-            setDatePicker(null);
+            closePicker();
           }}
         />
 
         <TimeWheelModal
-          visible={timePicker !== null}
-          value={timePicker === 'end' ? draft.end : draft.start}
-          title={timePicker === 'end' ? t('event.end') : t('event.start')}
-          onClose={() => setTimePicker(null)}
+          visible={picker === 'time-start' || picker === 'time-end'}
+          value={picker === 'time-end' ? draft.end : draft.start}
+          title={picker === 'time-end' ? t('event.end') : t('event.start')}
+          onClose={closePicker}
           onSelect={(value) => {
             setDraft((current) => ({
               ...current,
-              [timePicker === 'end' ? 'end' : 'start']: value,
+              [picker === 'time-end' ? 'end' : 'start']: value,
             }));
-            setTimePicker(null);
+            closePicker();
           }}
         />
 
-        {typePickerOpen ? (
-          <View style={styles.typeOverlay}>
-            <Pressable
-              style={StyleSheet.absoluteFill}
-              onPress={() => setTypePickerOpen(false)}
-            />
-            <View
-              style={[
-                styles.typeSheet,
-                { paddingBottom: Math.max(insets.bottom, 16) },
-              ]}
-            >
-              <Text style={styles.typeSheetTitle}>{t('event.type')}</Text>
-              <ScrollView showsVerticalScrollIndicator={false} style={styles.typeScroll}>
-                {EVENT_TYPES.map((type) => {
-                  const active = draft.type === type.id;
-                  return (
-                    <Pressable
-                      key={type.id}
-                      onPress={() => {
-                        setDraft((current) => ({
-                          ...current,
-                          type: type.id,
-                          color: type.color,
-                        }));
-                        setTypePickerOpen(false);
-                      }}
-                      style={[styles.typeRow, active && styles.typeRowActive]}
-                    >
-                      <View
-                        style={[
-                          styles.typeRowIcon,
-                          { backgroundColor: `${type.color}1A` },
-                        ]}
-                      >
-                        <Ionicons name={type.icon} size={18} color={type.color} />
-                      </View>
-                      <Text style={styles.typeRowText}>{t(type.labelKey)}</Text>
-                      {active ? (
-                        <Ionicons name="checkmark" size={19} color={colors.accent} />
-                      ) : null}
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          </View>
-        ) : null}
+        <TypePickerModal
+          visible={picker === 'type'}
+          value={draft.type}
+          onClose={closePicker}
+          onSelect={(typeId) => {
+            setDraft((current) => ({
+              ...current,
+              type: typeId,
+              color: getEventType(typeId).color,
+              allDay: typeId === 'exam' ? false : current.allDay,
+            }));
+            closePicker();
+          }}
+        />
+
+        <LeadPickerModal
+          visible={picker === 'reminder-lead'}
+          value={draft.reminderLead}
+          title={t('reminder.leadTitle')}
+          onClose={closePicker}
+          onSelect={(minutes) => {
+            setDraft((current) => ({ ...current, reminderLead: minutes }));
+            closePicker();
+          }}
+        />
       </SafeAreaView>
     </Modal>
   );
@@ -475,7 +521,7 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 11.5,
     fontWeight: '700',
-    marginTop: 16,
+    marginTop: 8,
     marginBottom: 6,
     marginLeft: 4,
   },
@@ -521,59 +567,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  typeOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(20, 22, 26, 0.34)',
-    zIndex: 50,
-    elevation: 50,
-  },
-  typeSheet: {
-    backgroundColor: colors.bg,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: spacing.xl,
-    paddingTop: 14,
-    maxHeight: '72%',
-  },
-  typeSheetTitle: {
-    textAlign: 'center',
-    color: colors.ink,
-    fontSize: 17,
-    fontWeight: '800',
-    marginBottom: 6,
-  },
-  typeScroll: {
-    marginTop: 4,
-  },
-  typeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 50,
-    paddingHorizontal: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.line,
-  },
-  typeRowActive: {
-    backgroundColor: colors.accentSoft,
-    borderRadius: 12,
-    borderBottomColor: 'transparent',
-  },
-  typeRowIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  typeRowText: {
-    flex: 1,
-    color: colors.ink,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  switchLabel: { color: colors.ink, fontSize: 14, fontWeight: '600' },
+  switchLabel: { color: colors.ink, fontSize: 14, fontWeight: '600', marginBottom: 6 },
   timeRow: { flexDirection: 'row', gap: 12 },
   timeCol: { flex: 1 },
   segment: {

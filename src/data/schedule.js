@@ -9,7 +9,9 @@ import {
   addDays,
   formatWeekRanges,
   getPeriodRange,
+  getPeriodSchedule,
   getWeekNumber,
+  getWeekStartDate,
   getWeekdayIndex,
   isSameDay,
   parseDateKey,
@@ -41,6 +43,7 @@ let runtimeBundle = null;
 let runtimeModSchedule = null;
 let runtimeUserSchedule = null;
 let runtimeConflicts = [];
+let runtimeSourceHash = null;
 let scheduleRevision = 0;
 const scheduleListeners = new Set();
 
@@ -61,6 +64,7 @@ export function setScheduleBundle(bundle) {
   runtimeModSchedule = runtimeBundle.modSchedule;
   runtimeUserSchedule = runtimeBundle.userSchedule;
   runtimeConflicts = Array.isArray(bundle.conflicts) ? bundle.conflicts : [];
+  runtimeSourceHash = runtimeBundle.sourceHash || null;
   notifyScheduleChange();
 }
 
@@ -69,6 +73,7 @@ export function clearScheduleBundle() {
   runtimeModSchedule = null;
   runtimeUserSchedule = null;
   runtimeConflicts = [];
+  runtimeSourceHash = null;
   notifyScheduleChange();
 }
 
@@ -103,30 +108,79 @@ export function getScheduleConflicts() {
   return runtimeConflicts;
 }
 
+/** 服务器课表指纹；用于后台巡检判断"课表有没有变过"。 */
+export function getScheduleSourceHash() {
+  return runtimeSourceHash;
+}
+
 /**
  * 用户对某个冲突作出选择后，更新本地三份数据中的 modSchedule。
- * useOfficial=true 会删除对应修改；false 会把 baseHash 对齐到官方当前版本。
+ * choice:
+ * - official：删除冲突修改，使用官方版本
+ * - mine：保留修改，把 baseHash 对齐到官方当前版本
+ * - both：删除冲突修改，把“用户版本”另存为一门自定义课程
  */
-export function resolveScheduleConflict(conflictId, useOfficial) {
+export function resolveScheduleConflict(conflictId, choice = 'official') {
   const conflict = runtimeConflicts.find((item) => item.id === conflictId);
   if (!conflict) return null;
   const current = clone(getRuntimeModSchedule());
-  const changes = (current.changes || [])
-    .map((change, index) => ({ change, index }))
-    .filter(({ change, index }) => {
-      if (useOfficial) return !(change.id === conflict.id || index === conflict.index);
-      return true;
-    })
-    .map(({ change, index }) => {
-      if (useOfficial || !(change.id === conflict.id || index === conflict.index)) {
-        return change;
-      }
-      return {
-        ...change,
+  const changes = [...(current.changes || [])];
+  const targetIndex = changes.findIndex(
+    (change, index) => change.id === conflict.id || index === conflict.index,
+  );
+  if (targetIndex < 0) return null;
+  const targetChange = changes[targetIndex];
+  changes.splice(targetIndex, 1);
+
+  if (choice === 'mine') {
+    changes.splice(targetIndex, 0, {
+      ...targetChange,
+      baseHash: conflict.currentHash,
+      resolvedAt: new Date().toISOString(),
+    });
+  } else if (
+    choice === 'both' &&
+    targetChange.type === 'update' &&
+    (targetChange.target || 'course') === 'course' &&
+    targetChange.patch
+  ) {
+    const official = getRuntimeClassSchedule().find(
+      (course) => course.id === targetChange.courseCode,
+    );
+    if (official) {
+      let newId = '';
+      const used = new Set(getCourses().map((course) => course.id));
+      do {
+        newId = `LOCAL-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      } while (used.has(newId));
+      changes.push({
+        id: `chg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+        type: 'add',
+        target: 'course',
+        courseCode: newId,
+        course: {
+          ...clone(official),
+          ...clone(targetChange.patch),
+          id: newId,
+        },
+        modifiedAt: new Date().toISOString(),
+      });
+    } else {
+      changes.splice(targetIndex, 0, {
+        ...targetChange,
         baseHash: conflict.currentHash,
         resolvedAt: new Date().toISOString(),
-      };
+      });
+    }
+  } else if (choice !== 'official') {
+    // both 不适用于该冲突时，按“保留我的修改”处理，避免直接丢掉用户修改。
+    changes.splice(targetIndex, 0, {
+      ...targetChange,
+      baseHash: conflict.currentHash,
+      resolvedAt: new Date().toISOString(),
     });
+  }
+
   const next = {
     ...current,
     version: Number(current.version) || 1,
@@ -279,8 +333,8 @@ export function getCourses() {
   return applyModifications(getRuntimeClassSchedule(), getRuntimeModSchedule().changes || []);
 }
 
-function toCourseEntry(course, session) {
-  const { start, end } = getPeriodRange(session.start, session.end);
+function toCourseEntry(course, session, date) {
+  const { start, end } = getPeriodRange(session.start, session.end, date);
   return {
     id: `${course.id}-${session.day}-${session.start}-${session.end}-${session.place}`,
     courseCode: course.id,
@@ -303,11 +357,13 @@ function toCourseEntry(course, session) {
 export function getWeekCourses(weekNumber) {
   if (!Number.isInteger(weekNumber) || weekNumber < 1) return [];
   const courses = getCourses();
+  const weekStart = getWeekStartDate(weekNumber);
   const entries = [];
   for (const course of courses) {
     for (const session of course.arrangements || []) {
       if ((session.week || []).includes(weekNumber)) {
-        entries.push(toCourseEntry(course, session));
+        const date = addDays(weekStart, (session.day || 1) - 1);
+        entries.push(toCourseEntry(course, session, date));
       }
     }
   }
@@ -430,6 +486,70 @@ export function getUserEventsForDate(date = new Date()) {
       };
     })
     .filter(Boolean);
+}
+
+function getExamPeriodRange(start, end, schedule) {
+  const startMinutes = timeToMinutes(start);
+  const endMinutes = Math.max(startMinutes, timeToMinutes(end || start));
+  let first = -1;
+  let last = -1;
+
+  schedule.start.forEach((value, index) => {
+    const periodStart = timeToMinutes(value);
+    const periodEnd = timeToMinutes(schedule.end[index]);
+    if (endMinutes > periodStart && startMinutes < periodEnd) {
+      if (first < 0) first = index;
+      last = index;
+    }
+  });
+
+  if (first >= 0) {
+    return { startPeriod: first + 1, endPeriod: last + 1 };
+  }
+
+  // 考试落在午休或节次间隙时，落到下一节；晚于最后一节则落到最后一节。
+  const next = schedule.start.findIndex((value) => timeToMinutes(value) >= startMinutes);
+  const index = next >= 0 ? next : schedule.start.length - 1;
+  return { startPeriod: index + 1, endPeriod: index + 1 };
+}
+
+/** 课表专用的考试条目；只返回可落到节次上的定时考试。 */
+export function getWeekExamEntries(weekNumber) {
+  if (!Number.isInteger(weekNumber) || weekNumber < 1) return [];
+  const weekStart = getWeekStartDate(weekNumber);
+  const entries = [];
+
+  for (let offset = 0; offset < 7; offset += 1) {
+    const date = addDays(weekStart, offset);
+    const schedule = getPeriodSchedule(date);
+    for (const event of getUserEventsForDate(date)) {
+      if (event.type !== 'exam' || event.allDay || !event.start || !event.end) continue;
+      const range = getExamPeriodRange(event.start, event.end, schedule);
+      entries.push({
+        id: `exam-${event.id}-${event.date}`,
+        title: event.title,
+        type: 'exam',
+        source: 'exam',
+        day: offset + 1,
+        date: event.date,
+        start: event.start,
+        end: event.end,
+        startPeriod: range.startPeriod,
+        endPeriod: range.endPeriod,
+        allDay: false,
+        location: event.location,
+        note: event.note,
+        color: getEventType('exam').color,
+      });
+    }
+  }
+
+  return entries.sort(
+    (left, right) =>
+      left.day - right.day ||
+      left.startPeriod - right.startPeriod ||
+      left.endPeriod - right.endPeriod,
+  );
 }
 
 /**

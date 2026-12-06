@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- 学校 CAS/SSN 的部分跳转仍使用 http；只对交大域名放行明文。 -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">xjtu.edu.cn</domain>
+    </domain-config>
+</network-security-config>

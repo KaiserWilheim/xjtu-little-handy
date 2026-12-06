@@ -17,9 +17,10 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import WeekSlider from '../components/WeekSlider';
+import CourseEditorScreen from './CourseEditorScreen';
 import TimetableSettingsScreen from './TimetableSettingsScreen';
 import { TIMETABLE_BACKGROUND_KEY, TOTAL_WEEKS } from '../config';
-import { getWeekCourses, useScheduleRevision } from '../data/schedule';
+import { getWeekCourses, getWeekExamEntries, useScheduleRevision } from '../data/schedule';
 import { useI18n } from '../i18n';
 import { colors, radius, spacing } from '../theme';
 import {
@@ -27,6 +28,7 @@ import {
   formatWeeks,
   getWeekDates,
   getWeekdayLabels,
+  getPeriodSchedule,
   getWeekNumber,
   getWeekStartDate,
   isSameDay,
@@ -52,6 +54,7 @@ export default function TimetableScreen() {
   const [backgroundUri, setBackgroundUri] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsPageOpen, setSettingsPageOpen] = useState(false);
+  const [courseEditorOpen, setCourseEditorOpen] = useState(false);
   const [gridViewportHeight, setGridViewportHeight] = useState(0);
   const [pagerHeight, setPagerHeight] = useState(0);
   const [viewedWeek, setViewedWeek] = useState(currentWeek);
@@ -70,6 +73,11 @@ export default function TimetableScreen() {
   const coursesByWeek = useMemo(() => {
     const map = {};
     for (const week of weeks) map[week] = getWeekCourses(week);
+    return map;
+  }, [revision, weeks]);
+  const examsByWeek = useMemo(() => {
+    const map = {};
+    for (const week of weeks) map[week] = getWeekExamEntries(week);
     return map;
   }, [revision, weeks]);
 
@@ -190,6 +198,17 @@ export default function TimetableScreen() {
     Alert.alert(course.title, detail, [{ text: t('common.close') }]);
   };
 
+  const handleExamPress = (exam) => {
+    const detail = [
+      `${exam.start} – ${exam.end}`,
+      exam.location ? `${t('schedule.location')}：${exam.location}` : null,
+      exam.note ? `${t('schedule.note')}：${exam.note}` : null,
+    ]
+      .filter(Boolean)
+      .join('\n');
+    Alert.alert(exam.title, detail, [{ text: t('common.close') }]);
+  };
+
   const goToWeek = (week) => {
     const next = Math.min(Math.max(Math.round(week), 1), TOTAL_WEEKS);
     // 滑块提交时直接重建分页列表并落到目标周。
@@ -278,12 +297,10 @@ export default function TimetableScreen() {
             </View>
             <View style={styles.headerActions}>
               <Pressable
-                onPress={() =>
-                  Alert.alert(t('timetable.addCourse'), t('timetable.addHint'))
-                }
+                onPress={() => setCourseEditorOpen(true)}
                 style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
                 accessibilityRole="button"
-                accessibilityLabel={t('timetable.addCourse')}
+                accessibilityLabel={t('timetable.manageCourses')}
               >
                 <Ionicons name="add" size={22} color={colors.ink} />
               </Pressable>
@@ -329,6 +346,8 @@ export default function TimetableScreen() {
               renderItem={({ item }) => {
                 const dates = getWeekDates(getWeekStartDate(item));
                 const weekCourses = coursesByWeek[item] || [];
+                const weekExams = examsByWeek[item] || [];
+                const periodSchedule = getPeriodSchedule(getWeekStartDate(item));
                 return (
                   <View style={{ width, height: pagerHeight || undefined }}>
                     <View style={styles.dayHeaderRow}>
@@ -381,7 +400,8 @@ export default function TimetableScreen() {
                           <View key={`r-${row}`} style={[styles.row, { height: rowHeight }]}>
                             <View style={[styles.timeAxis, { width: TIME_AXIS_WIDTH }]}>
                               <Text style={styles.period}>{row + 1}</Text>
-                              <Text style={styles.periodTime}>{PERIOD_TIMES[row]}</Text>
+                              <Text style={styles.periodTime}>{periodSchedule.start[row]}</Text>
+                              <Text style={styles.periodEnd}>{periodSchedule.end[row]}</Text>
                             </View>
                             {Array.from({ length: 7 }).map((__, col) => (
                               <View
@@ -467,10 +487,84 @@ export default function TimetableScreen() {
                             </Pressable>
                           );
                         })}
+
+                        {weekExams.map((exam) => {
+                          const top = (exam.startPeriod - 1) * rowHeight + 3;
+                          const height =
+                            (exam.endPeriod - exam.startPeriod + 1) * rowHeight - 6;
+                          const left = TIME_AXIS_WIDTH + (exam.day - 1) * colWidth + 2;
+                          const blockWidth = colWidth - 4;
+                          const titleSize = compact
+                            ? fontSizes.compactTitle
+                            : fontSizes.detailedTitle;
+                          const locationSize = compact
+                            ? fontSizes.compactLocation
+                            : fontSizes.detailedLocation;
+                          const titleLines = height > rowHeight * 1.5 ? 2 : 1;
+
+                          return (
+                            <Pressable
+                              key={exam.id}
+                              onPress={() => handleExamPress(exam)}
+                              style={[
+                                styles.course,
+                                {
+                                  left,
+                                  top,
+                                  width: blockWidth,
+                                  height,
+                                  backgroundColor: exam.color,
+                                  zIndex: 3,
+                                },
+                              ]}
+                              accessibilityRole="button"
+                              accessibilityLabel={`${exam.title}，${t('event.typeExam')}，${exam.start}–${exam.end}${exam.location ? `，${exam.location}` : ''}`}
+                            >
+                              <Text style={styles.examTag}>{t('event.typeExam')}</Text>
+                              <Text
+                                style={[
+                                  styles.courseTitle,
+                                  { fontSize: titleSize, lineHeight: titleSize + 1 },
+                                ]}
+                                numberOfLines={titleLines}
+                              >
+                                {exam.title}
+                              </Text>
+                              {exam.location ? (
+                                <Text
+                                  style={[
+                                    styles.courseLocation,
+                                    {
+                                      fontSize: locationSize,
+                                      lineHeight: locationSize + 1,
+                                    },
+                                  ]}
+                                  numberOfLines={1}
+                                >
+                                  @{exam.location}
+                                </Text>
+                              ) : null}
+                              {!compact && exam.note ? (
+                                <Text
+                                  style={[
+                                    styles.courseTeacher,
+                                    {
+                                      fontSize: fontSizes.teacher,
+                                      lineHeight: fontSizes.teacher + 1,
+                                    },
+                                  ]}
+                                  numberOfLines={1}
+                                >
+                                  {exam.note}
+                                </Text>
+                              ) : null}
+                            </Pressable>
+                          );
+                        })}
                       </View>
                     </ScrollView>
 
-                    {weekCourses.length === 0 ? (
+                    {weekCourses.length === 0 && weekExams.length === 0 ? (
                       <View pointerEvents="none" style={styles.noCourses}>
                         <Text style={styles.noCoursesText}>{t('timetable.noCourses')}</Text>
                       </View>
@@ -525,7 +619,6 @@ export default function TimetableScreen() {
                 onPreview={setPreviewWeek}
                 onChange={goToWeek}
               />
-              <Text style={styles.sheetHint}>{t('timetable.weekHint')}</Text>
 
               <View style={styles.quickGroup}>
                 <Pressable
@@ -593,6 +686,15 @@ export default function TimetableScreen() {
           onPickBackground={pickBackground}
           onRemoveBackground={removeBackground}
         />
+      </Modal>
+
+      <Modal
+        visible={courseEditorOpen}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setCourseEditorOpen(false)}
+      >
+        <CourseEditorScreen onClose={() => setCourseEditorOpen(false)} />
       </Modal>
     </View>
   );
@@ -750,6 +852,13 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontVariant: ['tabular-nums'],
   },
+  periodEnd: {
+    color: colors.muted,
+    fontSize: 8,
+    fontWeight: '600',
+    marginTop: 1,
+    fontVariant: ['tabular-nums'],
+  },
   cell: {
     borderLeftWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -781,6 +890,18 @@ const styles = StyleSheet.create({
     color: 'rgba(255, 255, 255, 0.78)',
     fontWeight: '500',
     marginTop: 2,
+  },
+  examTag: {
+    alignSelf: 'flex-start',
+    color: colors.white,
+    fontSize: 8,
+    fontWeight: '800',
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 4,
+    marginBottom: 2,
+    overflow: 'hidden',
   },
   noCourses: {
     position: 'absolute',
