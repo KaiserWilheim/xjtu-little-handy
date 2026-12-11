@@ -4,7 +4,7 @@
     "type": "tab",
     "label": "xjtu-schedule-server",
     "disabled": false,
-    "info": "HTTP entrypoints only. Business logic lives in lib/api.js; set XJTU_SERVER_ROOT to override the default server directory."
+    "info": "HTTP entrypoints only. Business logic lives in /opt/xjtu-schedule-server/lib/api.js."
   },
   {
     "id": "in-health",
@@ -174,5 +174,39 @@
         "fn-api"
       ]
     ]
+  },
+  {
+    "id": "in-device-post",
+    "type": "http in",
+    "z": "xjtu-schedule-tab",
+    "name": "/api/device/:op (POST)",
+    "x": 110,
+    "y": 840,
+    "wires": [
+      [
+        "fn-api"
+      ]
+    ],
+    "url": "/api/device/:op",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "in-device-get",
+    "type": "http in",
+    "z": "xjtu-schedule-tab",
+    "name": "/api/device/:op (GET)",
+    "x": 110,
+    "y": 900,
+    "wires": [
+      [
+        "fn-api"
+      ]
+    ],
+    "url": "/api/device/:op",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": ""
   }
 ]

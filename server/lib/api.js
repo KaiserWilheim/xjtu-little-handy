@@ -13,7 +13,10 @@ const path = require('node:path');
 
 const cheerio = require('cheerio');
 
-const ROOT = process.env.XJTU_SERVER_ROOT || path.resolve(__dirname, '..');
+const { chinaDateKey, startAutoRefresh } = require('./auto-refresh');
+const device = require('./device');
+
+const ROOT = process.env.XJTU_SERVER_ROOT || '/opt/xjtu-schedule-server';
 const DATA_DIR = path.join(ROOT, 'data');
 const USERS_DIR = path.join(ROOT, 'users');
 const TOKENS_FILE = path.join(ROOT, 'tokens.json');
@@ -34,6 +37,9 @@ const USER_AGENT =
 const POWER_THRESHOLD_DAYS = 10;
 const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 15000;
+
+// 同一个学号同一时间只能有一个刷新任务（手动或自动）。
+const refreshLocks = new Map();
 
 class ApiError extends Error {
   constructor(status, code, message) {
@@ -1226,6 +1232,143 @@ async function handleLogout(req, res) {
   sendJson(res, 200, { ok: true });
 }
 
+async function listStudentIds() {
+  try {
+    const entries = await fs.promises.readdir(USERS_DIR, { withFileTypes: true });
+    return entries
+      .filter(
+        (entry) =>
+          entry.isDirectory() && /^[A-Za-z0-9_-]{1,32}$/.test(entry.name),
+      )
+      .map((entry) => entry.name)
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * 供手动刷新和每日自动队列共用的单用户刷新。
+ *
+ * auto 模式吞掉刷新错误并返回结构化结果，避免一个用户失败中断整条队列；
+ * manual 模式保持原来的语义：401 交给上层让 App 重新登录，其他错误供
+ * handleSchedule 转成 bundle.refresh.error。
+ */
+async function refreshStudentSchedule(studentId, { source = 'manual' } = {}) {
+  const key = safeStudentId(studentId);
+  if (refreshLocks.has(key)) {
+    if (source === 'auto') {
+      return { status: 'skipped', reason: 'refresh_in_progress', retryable: false };
+    }
+    throw new ApiError(409, 'REFRESH_IN_PROGRESS', '课表正在刷新，请稍后再试');
+  }
+
+  const task = (async () => {
+    const session = await readSession(key);
+    const user = await ensureUser(key, null);
+    const previousMeta = readJsonIfExists(user.officialMetaFile, {});
+
+    // 进程在窗口中途重启时，已经自动刷新过的用户今天不再重复请求。
+    if (source === 'auto' && previousMeta.lastAutoRefreshAt) {
+      const lastAutoMs = Date.parse(previousMeta.lastAutoRefreshAt) || 0;
+      if (lastAutoMs && chinaDateKey(lastAutoMs) === chinaDateKey(Date.now())) {
+        return { status: 'skipped', reason: 'already_refreshed_today' };
+      }
+    }
+
+    let semesterCode = session.semesterCode;
+    if (!semesterCode) {
+      const profile = await fetchCurrentUser(session.cookies);
+      semesterCode = profile.semesterCode;
+      await saveSession(key, profile, session.cookies, {
+        roomId: session.roomId,
+        roomName: session.roomName,
+      });
+    }
+
+    const cachedClasses = readJsonIfExists(user.classFile, []);
+    const { payload, adjustments, sourceHash } = await fetchOfficialData(
+      session.cookies,
+      semesterCode,
+    );
+    const nowIso = new Date().toISOString();
+    const changed =
+      sourceHash !== previousMeta.sourceHash ||
+      !Array.isArray(cachedClasses) ||
+      cachedClasses.length === 0;
+
+    if (changed) {
+      const classSchedule = parseApiSchedule(payload, adjustments);
+      const meta = {
+        ...previousMeta,
+        sourceHash,
+        officialUpdatedAt: nowIso,
+      };
+      if (source === 'manual') {
+        meta.manualRefreshAt = nowIso;
+      } else {
+        meta.lastAutoRefreshAt = nowIso;
+        meta.lastAutoRefreshStatus = 'refreshed';
+      }
+      writeJson(user.classFile, classSchedule);
+      writeJson(user.officialMetaFile, meta);
+      return {
+        status: 'refreshed',
+        refreshedAt: nowIso,
+        officialUpdatedAt: nowIso,
+        sourceHash,
+      };
+    }
+
+    const meta = { ...previousMeta };
+    if (source === 'manual') {
+      meta.manualRefreshAt = nowIso;
+    } else {
+      meta.lastAutoRefreshAt = nowIso;
+      meta.lastAutoRefreshStatus = 'unchanged';
+    }
+    writeJson(user.officialMetaFile, meta);
+    return {
+      status: 'unchanged',
+      refreshedAt: nowIso,
+      officialUpdatedAt: previousMeta.officialUpdatedAt || null,
+      sourceHash,
+    };
+  })();
+
+  refreshLocks.set(key, task);
+  try {
+    return await task;
+  } catch (error) {
+    if (source === 'auto') {
+      if (error instanceof ApiError && error.status === 401) {
+        return {
+          status: 'session_expired',
+          retryable: false,
+          code: error.code,
+          message: error.message,
+        };
+      }
+      const status = error instanceof ApiError ? error.status : 0;
+      const code = error?.code || 'AUTO_REFRESH_FAILED';
+      const retryable =
+        status === 429 ||
+        status >= 500 ||
+        !(error instanceof ApiError) ||
+        /TIMEOUT|UPSTREAM|NETWORK|FETCH/i.test(code);
+      return {
+        status: 'failed',
+        retryable,
+        code,
+        message: error instanceof Error ? error.message : String(error),
+      };
+    }
+    throw error;
+  } finally {
+    refreshLocks.delete(key);
+  }
+}
+
 async function handleSchedule(req, res) {
   const entry = authStudent(req);
   const session = await readSession(entry.studentId);
@@ -1247,55 +1390,28 @@ async function handleSchedule(req, res) {
     };
   } else if (requested) {
     try {
-      let semesterCode = session.semesterCode;
-      if (!semesterCode) {
-        const profile = await fetchCurrentUser(session.cookies);
-        semesterCode = profile.semesterCode;
-        await saveSession(entry.studentId, profile, session.cookies, {
-          roomId: session.roomId,
-          roomName: session.roomName,
-        });
-      }
-      const cachedClasses = readJsonIfExists(user.classFile, []);
-      const { payload, adjustments, sourceHash } = await fetchOfficialData(
-        session.cookies,
-        semesterCode,
-      );
-      if (
-        sourceHash !== previousMeta.sourceHash ||
-        !Array.isArray(cachedClasses) ||
-        cachedClasses.length === 0
-      ) {
-        const classSchedule = parseApiSchedule(payload, adjustments);
-        const officialUpdatedAt = new Date().toISOString();
-        writeJson(user.classFile, classSchedule);
-        writeJson(user.officialMetaFile, {
-          sourceHash,
-          officialUpdatedAt,
-          manualRefreshAt: officialUpdatedAt,
-        });
-      } else {
-        // hash 没变也要记一次时间，避免连续按按钮绕过冷却。
-        writeJson(user.officialMetaFile, {
-          ...previousMeta,
-          manualRefreshAt: new Date().toISOString(),
-        });
-      }
+      const result = await refreshStudentSchedule(entry.studentId, {
+        source: 'manual',
+      });
       refresh = {
         requested: true,
         cooldown: false,
-        refreshedAt: new Date().toISOString(),
+        refreshedAt: result.refreshedAt,
       };
       // 只有在服务器还没有房间时才用官网 addr/list 兜底；已经由 WebView
       // 捕获到的房间优先，避免把用户实际选中的房间覆盖成列表第一条。
-      if (!session.roomId) {
+      const refreshedSession = await readSession(entry.studentId);
+      if (!refreshedSession.roomId) {
         try {
-          const officialRoom = await resolveRoom(session.cookies, '', '');
+          const officialRoom = await resolveRoom(refreshedSession.cookies, '', '');
           if (officialRoom?.roomId) {
             await saveSession(
               entry.studentId,
-              { name: session.name, semesterCode: session.semesterCode },
-              session.cookies,
+              {
+                name: refreshedSession.name,
+                semesterCode: refreshedSession.semesterCode,
+              },
+              refreshedSession.cookies,
               officialRoom,
             );
           }
@@ -1416,6 +1532,11 @@ async function handle(req, res) {
       sendJson(res, 204, {});
       return;
     }
+    // 桌面提醒器（树莓派）设备接口，逻辑都在 lib/device.js。
+    if (pathname.startsWith('/api/device/')) {
+      await device.handle(req, res);
+      return;
+    }
     if (pathname === '/api/health') {
       sendJson(res, 200, {
         ok: true,
@@ -1468,6 +1589,19 @@ async function handle(req, res) {
   }
 }
 
+// 设备接口的依赖注入：传函数而不是 require api.js，避免循环依赖。
+device.configure({
+  rootDir: ROOT,
+  readBundle,
+  readSession,
+  authStudent,
+  refreshStudentSchedule,
+  predictElectricity,
+  encrypt,
+  decrypt,
+  userDir,
+});
+
 module.exports = {
   handle,
   // 导出给测试/脚本用，Node-RED 只使用 handle。
@@ -1482,4 +1616,17 @@ module.exports = {
   getRoomLeaves,
   encrypt,
   decrypt,
+  listStudentIds,
+  refreshStudentSchedule,
+  device,
 };
+
+// Node-RED 可能因为 reload 重复加载 settings.js；用全局句柄避免多个定时器。
+if (!globalThis.__xjtuAutoRefreshHandle) {
+  globalThis.__xjtuAutoRefreshHandle = startAutoRefresh({
+    listStudentIds,
+    refreshStudent: refreshStudentSchedule,
+    stateFile: path.join(DATA_DIR, 'auto-refresh-state.json'),
+    logger: console,
+  });
+}

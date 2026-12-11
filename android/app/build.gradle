@@ -96,8 +96,8 @@ android {
         applicationId 'top.htxg.xjtulilhandy' + betaSuffix
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 25
-        versionName "0.5.3"
+        versionCode 26
+        versionName "0.6.0"
         manifestPlaceholders = [
             appLabel: betaSuffix
                 ? "西交日程小帮手 β${(betaSuffix =~ /\d+/)[0]}"
@@ -133,7 +133,7 @@ android {
     externalNativeBuild {
         cmake {
             version = "3.31.6"
-            buildStagingDirectory = file("$rootDir/.cxx")
+            buildStagingDirectory = file("C:/cmake-build")
         }
     }
     packagingOptions {

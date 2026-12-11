@@ -1,0 +1,6 @@
+.runtime/
+.runtime-smoke/
+preview-out/
+frames/
+__pycache__/
+*.pyc

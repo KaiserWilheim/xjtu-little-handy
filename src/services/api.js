@@ -3,14 +3,13 @@ import { DEMO_POWER, getTodaySchedule, getWeekCourses } from '../data/schedule';
 
 export { API_BASE_URL };
 
-// 可选兜底地址，通过环境变量注入；公开仓库不硬编码服务器 IP。
-export const API_FALLBACK_BASE_URL =
-  process.env.EXPO_PUBLIC_API_FALLBACK_BASE_URL || '';
+// 域名走 Cloudflare 灰云；这个 IP 是同一台 Caddy，用于 DNS/证书异常时兜底。
+export const API_FALLBACK_BASE_URL = 'http://47.95.212.189/api';
 
 const REQUEST_TIMEOUT_MS = 8000;
 const LOGIN_TIMEOUT_MS = 30000;
 
-async function requestJson(
+export async function requestJson(
   path,
   { method = 'GET', body, token, timeout = REQUEST_TIMEOUT_MS } = {},
 ) {
@@ -203,14 +202,5 @@ export const DEVICE_ENDPOINTS = {
   command: `${API_BASE_URL}/device/command`,
 };
 
-const DEVICE_DEFERRED = '设备接口已预留，等树莓派阶段再实现。';
-
-export async function fetchDeviceState() {
-  throw new Error(DEVICE_DEFERRED);
-}
-
-export async function sendDeviceCommand(_command) {
-  throw new Error(DEVICE_DEFERRED);
-}
-
+// 设备相关的真实实现见 services/device.js（配对 / 列表 / 测试命令）。
 export { DEMO_POWER };

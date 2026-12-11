@@ -1,0 +1,5 @@
+# 树莓派端额外依赖（电脑演示只需要 Pillow）
+# 安装： pip3 install -r requirements-pi.txt
+luma.lcd>=2.11.0
+gpiozero>=2.0
+Pillow>=10.0

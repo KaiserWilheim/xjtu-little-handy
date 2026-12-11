@@ -25,6 +25,7 @@ import {
 } from '../services/preferences';
 import { useSession } from '../session/SessionContext';
 import { colors, radius, spacing } from '../theme';
+import DeviceScreen from './DeviceScreen';
 import OtherSettingsScreen from './OtherSettingsScreen';
 import ReminderSettingsScreen from './ReminderSettingsScreen';
 import UserEventsScreen from './UserEventsScreen';
@@ -179,6 +180,12 @@ export default function ProfileScreen() {
             onPress={() => setPage('events')}
           />
           <SettingsRow
+            icon="hardware-chip-outline"
+            label={t('device.title')}
+            subtitle={t('device.subtitle')}
+            onPress={() => setPage('device')}
+          />
+          <SettingsRow
             icon="language-outline"
             label={t('profile.language')}
             value={locale === 'zh' ? '中文' : 'English'}
@@ -291,6 +298,15 @@ export default function ProfileScreen() {
         onRequestClose={() => setPage('profile')}
       >
         <OtherSettingsScreen onBack={() => setPage('profile')} />
+      </Modal>
+
+      <Modal
+        visible={page === 'device'}
+        animationType="fade"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setPage('profile')}
+      >
+        <DeviceScreen onBack={() => setPage('profile')} />
       </Modal>
     </SafeAreaView>
   );
