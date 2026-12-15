@@ -30,3 +30,25 @@
 - Node.js 20 或更高版本
 - npm 10 或更高版本
 - Android 构建需要 JDK 17、Android SDK 37 和可用的 Android Build Tools
+- CMake 3.31.6 以支持构建期间的长地址
+
+## 构建 APK
+
+``` bash
+# 1. 安装依赖
+npm ci
+
+# 2. 用 Expo 生成 Android 原生工程
+npx expo prebuild --platform android
+
+# 3. 进入 android 目录构建 APK
+cd android
+./gradlew assembleRelease --no-daemon
+```
+
+如果 wrapper 下载 Gradle 超时，可手动下载 [腾讯镜像](https://mirrors.cloud.tencent.com/gradle/gradle-9.4.1-bin.zip) 并解压，改用这个外部的版本。
+
+``` bash
+# 以解压到根目录下，也就是与README.md同级为例
+..\gradle-9.4.1\bin\gradle.bat assembleRelease --no-daemon
+```

@@ -97,7 +97,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 26
-        versionName "0.6.0"
+        versionName "0.6.1"
         manifestPlaceholders = [
             appLabel: betaSuffix
                 ? "西交日程小帮手 β${(betaSuffix =~ /\d+/)[0]}"

@@ -1,9 +1,5 @@
 import { useSyncExternalStore } from 'react';
 
-import classScheduleJson from '../../data/classSchedule.json';
-import modScheduleJson from '../../data/modSchedule.json';
-import userScheduleJson from '../../data/userShecdule.json';
-
 import {
   PERIOD_TIMES,
   addDays,
@@ -19,12 +15,6 @@ import {
   timeToMinutes,
 } from '../utils/date';
 import { DEFAULT_EVENT_TYPE, getEventType } from './eventTypes';
-
-// The real data lives in JSON so the same files can later be replaced by
-// Node-RED responses without touching the screens.
-export const CLASS_SCHEDULE = classScheduleJson;
-export const MOD_SCHEDULE = modScheduleJson;
-export const USER_SCHEDULE = userScheduleJson;
 
 export const DEMO_POWER = {
   isLow: true,
@@ -56,8 +46,8 @@ export function setScheduleBundle(bundle) {
   if (!bundle || !Array.isArray(bundle.classSchedule)) return;
   runtimeBundle = {
     classSchedule: bundle.classSchedule,
-    modSchedule: bundle.modSchedule || MOD_SCHEDULE,
-    userSchedule: bundle.userSchedule || USER_SCHEDULE,
+    modSchedule: bundle.modSchedule || [],
+    userSchedule: bundle.userSchedule || [],
     sourceHash: bundle.sourceHash || null,
     officialUpdatedAt: bundle.officialUpdatedAt || null,
   };
@@ -91,11 +81,11 @@ export function useScheduleRevision() {
 }
 
 export function getRuntimeClassSchedule() {
-  return runtimeBundle?.classSchedule || CLASS_SCHEDULE;
+  return runtimeBundle?.classSchedule || [];
 }
 
 export function getRuntimeModSchedule() {
-  return runtimeModSchedule || runtimeBundle?.modSchedule || MOD_SCHEDULE;
+  return runtimeModSchedule || runtimeBundle?.modSchedule || [];
 }
 
 export function setRuntimeModSchedule(next) {
@@ -195,7 +185,7 @@ export function resolveScheduleConflict(conflictId, choice = 'official') {
 }
 
 export function getRuntimeUserSchedule() {
-  return runtimeUserSchedule || runtimeBundle?.userSchedule || USER_SCHEDULE;
+  return runtimeUserSchedule || runtimeBundle?.userSchedule || [];
 }
 
 export function setRuntimeUserSchedule(next) {

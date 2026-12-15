@@ -22,6 +22,7 @@ export const PERIOD_TIMES = [
   '17:10',
   '19:10',
   '20:10',
+  '21:10',
 ];
 
 export const PERIOD_END_TIMES = [
@@ -35,10 +36,11 @@ export const PERIOD_END_TIMES = [
   '18:00',
   '20:00',
   '21:00',
+  '22:00',
 ];
 
 // 学校夏季作息为每年 5 月 1 日至 9 月 30 日（首尾包含）。
-// 只有下午/晚上第 5–10 节整体后移 30 分钟，上午不变。
+// 只有下午/晚上第 5–11 节整体后移 30 分钟，上午不变。
 export const SUMMER_START_MONTH = 5;
 export const SUMMER_START_DAY = 1;
 export const SUMMER_END_MONTH = 9;
@@ -146,7 +148,7 @@ function addMinutes(value, minutes) {
   return `${pad2(Math.floor(total / 60) % 24)}:${pad2(total % 60)}`;
 }
 
-/** 返回某一天实际使用的 10 节开始/结束时间；夏季只调整第 5–10 节。 */
+/** 返回某一天实际使用的 11 节开始/结束时间；夏季只调整第 5–11 节。 */
 export function getPeriodSchedule(date = new Date()) {
   const summer = isSummerTime(date);
   const shift = (value, index) =>

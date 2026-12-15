@@ -21,5 +21,9 @@ allprojects {
   }
 }
 
+project.ext.react = [
+  enableHermes: true
+]
+
 apply plugin: "expo-root-project"
 apply plugin: "com.facebook.react.rootproject"

@@ -12,8 +12,8 @@ const DAY_MS = 86400000;
 const CN_OFFSET_MINUTES = 8 * 60;
 const SUMMER_OFFSET_MINUTES = 30;
 
-const PERIOD_TIMES = ['08:00', '09:00', '10:10', '11:10', '14:00', '15:00', '16:10', '17:10', '19:10', '20:10'];
-const PERIOD_END_TIMES = ['08:50', '09:50', '11:00', '12:00', '14:50', '15:50', '17:00', '18:00', '20:00', '21:00'];
+const PERIOD_TIMES = ['08:00', '09:00', '10:10', '11:10', '14:00', '15:00', '16:10', '17:10', '19:10', '20:10', '21:10'];
+const PERIOD_END_TIMES = ['08:50', '09:50', '11:00', '12:00', '14:50', '15:50', '17:00', '18:00', '20:00', '21:00', '22:00'];
 const WEEKDAY_NAMES = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
 const DEFAULT_SEMESTER_START = process.env.SEMESTER_START || '2026-09-14';
@@ -78,7 +78,7 @@ function shiftMinutes(hhmm, minutes) {
   return p2(Math.floor(total / 60) % 24) + ':' + p2(total % 60);
 }
 
-/** 当天 10 节课的开始/结束时间。 */
+/** 当天 11 节课的开始/结束时间。 */
 function periodTimes(date) {
   const summer = isSummer(date);
   const shift = (value, index) => (summer && index >= 4 ? shiftMinutes(value, SUMMER_OFFSET_MINUTES) : value);
